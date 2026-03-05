@@ -56,13 +56,10 @@ class Propagator:
 
         Args:
             use_progress_callback: If True, use 'updates' mode for node-level progress tracking.
-                                  If False, use 'values' mode for complete state updates.
+                                  If False, also use 'updates' mode (统一使用 updates 模式).
         """
-        # 使用 'updates' 模式可以获取节点级别的更新，用于进度跟踪
-        # 使用 'values' 模式可以获取完整的状态更新
-        stream_mode = "updates" if use_progress_callback else "values"
-
+        # 统一使用 'updates' 模式，便于节点级别的计时和状态累积
         return {
-            "stream_mode": stream_mode,
+            "stream_mode": "updates",
             "config": {"recursion_limit": self.max_recur_limit},
         }
