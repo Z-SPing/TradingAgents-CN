@@ -6,8 +6,10 @@
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 import re
+import asyncio
+import concurrent.futures
 
 logger = logging.getLogger(__name__)
 
@@ -279,8 +281,172 @@ class UnifiedNewsAnalyzer:
             logger.error(traceback.format_exc())
             return False
 
+    def _get_tushare_news(self, stock_code: str, max_news: int = 10, hours_back: int = 24) -> str:
+        """
+        从Tushare获取新闻（多数据源聚合）
+
+        Tushare新闻API支持多个数据源：
+        - 新浪财经、东方财富、同花顺、华尔街见闻、财联社、第一财经等
+
+        Args:
+            stock_code: 股票代码
+            max_news: 最大新闻数量
+            hours_back: 回溯小时数
+
+        Returns:
+            str: 格式化的新闻内容，失败返回空字符串
+        """
+        try:
+            logger.info(f"[统一新闻工具] 📰 尝试从Tushare获取 {stock_code} 的新闻...")
+
+            # 标准化股票代码
+            clean_code = stock_code.replace('.SH', '').replace('.SZ', '').replace('.SS', '')\
+                                   .replace('.XSHE', '').replace('.XSHG', '')
+
+            # Tushare支持的新闻源（按优先级排序）
+            news_sources = [
+                'eastmoney',   # 东方财富
+                'sina',        # 新浪财经
+                '10jqka',      # 同花顺
+                'cls',         # 财联社
+                'wallstreetcn', # 华尔街见闻
+                'yicai',       # 第一财经
+            ]
+
+            all_news_data = []
+
+            def fetch_tushare_news():
+                """在新线程中获取Tushare新闻"""
+                try:
+                    import tushare as ts
+                    import os
+
+                    # 获取token
+                    token = os.environ.get('TUSHARE_TOKEN', '')
+                    if not token:
+                        # 尝试从数据库获取
+                        try:
+                            from tradingagents.dataflows.providers.china.tushare import get_tushare_provider
+                            provider = get_tushare_provider()
+                            if provider and provider.is_available():
+                                # 使用异步方法在线程中运行
+                                loop = asyncio.new_event_loop()
+                                asyncio.set_event_loop(loop)
+                                try:
+                                    news_list = loop.run_until_complete(
+                                        provider.get_stock_news(
+                                            symbol=clean_code,
+                                            limit=max_news,
+                                            hours_back=hours_back
+                                        )
+                                    )
+                                    return news_list
+                                finally:
+                                    loop.close()
+                        except Exception as e:
+                            logger.warning(f"[统一新闻工具] 从Tushare Provider获取失败: {e}")
+
+                    if not token:
+                        logger.warning("[统一新闻工具] Tushare Token未配置")
+                        return None
+
+                    pro = ts.pro_api(token)
+
+                    # 计算时间范围
+                    end_time = datetime.now()
+                    start_time = end_time - timedelta(hours=hours_back)
+
+                    start_date = start_time.strftime('%Y-%m-%d %H:%M:%S')
+                    end_date = end_time.strftime('%Y-%m-%d %H:%M:%S')
+
+                    all_news = []
+
+                    for source in news_sources:
+                        try:
+                            news_df = pro.news(src=source, start_date=start_date, end_date=end_date)
+                            if news_df is not None and not news_df.empty:
+                                for _, row in news_df.iterrows():
+                                    all_news.append({
+                                        'title': row.get('title', ''),
+                                        'content': row.get('content', ''),
+                                        'source': source,
+                                        'publish_time': row.get('datetime', ''),
+                                        'channels': row.get('channels', ''),
+                                    })
+                        except Exception as e:
+                            logger.debug(f"[统一新闻工具] Tushare源 {source} 获取失败: {e}")
+                            continue
+
+                    return all_news[:max_news * 2]  # 多获取一些用于过滤
+
+                except Exception as e:
+                    logger.error(f"[统一新闻工具] Tushare新闻获取失败: {e}")
+                    return None
+
+            # 在新线程中执行
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(fetch_tushare_news)
+                news_list = future.result(timeout=30)
+
+            if not news_list:
+                logger.warning(f"[统一新闻工具] Tushare未返回 {stock_code} 的新闻")
+                return ""
+
+            # 格式化新闻
+            report = f"# {stock_code} 最新新闻 (Tushare多源聚合)\n\n"
+            report += f"📅 查询时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+            report += f"📊 回溯时间: {hours_back} 小时\n"
+            report += f"📰 新闻数量: {len(news_list)} 条\n\n"
+
+            # 来源统计
+            source_count = {}
+            for news in news_list:
+                src = news.get('source', '未知')
+                source_count[src] = source_count.get(src, 0) + 1
+
+            report += "### 📊 数据来源分布\n"
+            for src, count in source_count.items():
+                report += f"- {src}: {count} 条\n"
+            report += "\n---\n\n"
+
+            # 添加新闻内容
+            for i, news in enumerate(news_list[:max_news], 1):
+                title = news.get('title', '无标题')
+                content = news.get('content', '')
+                source = news.get('source', '未知来源')
+                pub_time = news.get('publish_time', '')
+
+                # 内容预览
+                content_preview = content[:300] + '...' if len(content) > 300 else content
+
+                report += f"## {i}. {title}\n\n"
+                report += f"**来源**: {source} | **时间**: {pub_time}\n\n"
+                if content_preview:
+                    report += f"{content_preview}\n\n"
+                report += "---\n\n"
+
+            logger.info(f"[统一新闻工具] ✅ Tushare新闻获取成功: {len(news_list)} 条，来源: {list(source_count.keys())}")
+            return report
+
+        except concurrent.futures.TimeoutError:
+            logger.error(f"[统一新闻工具] ❌ Tushare新闻获取超时（30秒）")
+            return ""
+        except Exception as e:
+            logger.error(f"[统一新闻工具] ❌ Tushare新闻获取失败: {e}")
+            import traceback
+            logger.error(traceback.format_exc())
+            return ""
+
     def _get_a_share_news(self, stock_code: str, max_news: int, model_info: str = "") -> str:
-        """获取A股新闻"""
+        """获取A股新闻
+
+        优先级顺序：
+        0. 数据库缓存（最新鲜的来源）
+        1. Tushare多源新闻（新浪、东方财富、财联社等聚合）
+        2. 东方财富实时新闻（AKShare）
+        3. Google新闻
+        4. OpenAI全球新闻
+        """
         logger.info(f"[统一新闻工具] 获取A股 {stock_code} 新闻")
 
         # 获取当前日期
@@ -290,45 +456,35 @@ class UnifiedNewsAnalyzer:
         try:
             logger.info(f"[统一新闻工具] 🔍 优先从数据库获取 {stock_code} 的新闻...")
             db_news = self._get_news_from_database(stock_code, max_news)
-            if db_news:
+            if db_news and len(db_news.strip()) > 100:
                 logger.info(f"[统一新闻工具] ✅ 数据库新闻获取成功: {len(db_news)} 字符")
                 return self._format_news_result(db_news, "数据库缓存", model_info)
             else:
-                logger.info(f"[统一新闻工具] ⚠️ 数据库中没有 {stock_code} 的新闻，尝试同步...")
-
-                # 🔥 数据库没有数据时，调用同步服务同步新闻
-                try:
-                    logger.info(f"[统一新闻工具] 📡 调用同步服务同步 {stock_code} 的新闻...")
-                    synced_news = self._sync_news_from_akshare(stock_code, max_news)
-
-                    if synced_news:
-                        logger.info(f"[统一新闻工具] ✅ 同步成功，重新从数据库获取...")
-                        # 重新从数据库获取
-                        db_news = self._get_news_from_database(stock_code, max_news)
-                        if db_news:
-                            logger.info(f"[统一新闻工具] ✅ 同步后数据库新闻获取成功: {len(db_news)} 字符")
-                            return self._format_news_result(db_news, "数据库缓存(新同步)", model_info)
-                    else:
-                        logger.warning(f"[统一新闻工具] ⚠️ 同步服务未返回新闻数据")
-
-                except Exception as sync_error:
-                    logger.warning(f"[统一新闻工具] ⚠️ 同步服务调用失败: {sync_error}")
-
-                logger.info(f"[统一新闻工具] ⚠️ 同步后仍无数据，尝试其他数据源...")
+                logger.info(f"[统一新闻工具] ⚠️ 数据库中没有 {stock_code} 的新闻，尝试其他数据源...")
         except Exception as e:
             logger.warning(f"[统一新闻工具] 数据库新闻获取失败: {e}")
 
-        # 优先级1: 东方财富实时新闻
+        # 优先级1: Tushare多源新闻聚合（新增）
+        # Tushare聚合了新浪、东方财富、财联社、华尔街见闻等多个数据源
+        try:
+            logger.info(f"[统一新闻工具] 📰 尝试Tushare多源新闻聚合...")
+            tushare_news = self._get_tushare_news(stock_code, max_news, hours_back=24)
+            if tushare_news and len(tushare_news.strip()) > 100:
+                logger.info(f"[统一新闻工具] ✅ Tushare新闻获取成功: {len(tushare_news)} 字符")
+                return self._format_news_result(tushare_news, "Tushare多源聚合", model_info)
+            else:
+                logger.warning(f"[统一新闻工具] ⚠️ Tushare未返回有效新闻数据")
+        except Exception as e:
+            logger.warning(f"[统一新闻工具] Tushare新闻获取失败: {e}")
+
+        # 优先级2: 东方财富实时新闻（通过AKShare）
         try:
             if hasattr(self.toolkit, 'get_realtime_stock_news'):
                 logger.info(f"[统一新闻工具] 尝试东方财富实时新闻...")
-                # 使用LangChain工具的正确调用方式：.invoke()方法和字典参数
                 result = self.toolkit.get_realtime_stock_news.invoke({"ticker": stock_code, "curr_date": curr_date})
-                
-                # 🔍 详细记录东方财富返回的内容
+
                 logger.info(f"[统一新闻工具] 📊 东方财富返回内容长度: {len(result) if result else 0} 字符")
-                logger.info(f"[统一新闻工具] 📋 东方财富返回内容预览 (前500字符): {result[:500] if result else 'None'}")
-                
+
                 if result and len(result.strip()) > 100:
                     logger.info(f"[统一新闻工具] ✅ 东方财富新闻获取成功: {len(result)} 字符")
                     return self._format_news_result(result, "东方财富实时新闻", model_info)
@@ -337,7 +493,7 @@ class UnifiedNewsAnalyzer:
         except Exception as e:
             logger.warning(f"[统一新闻工具] 东方财富新闻获取失败: {e}")
         
-        # 优先级2: Google新闻（中文搜索）
+        # 优先级3: Google新闻（中文搜索）
         try:
             if hasattr(self.toolkit, 'get_google_news'):
                 logger.info(f"[统一新闻工具] 尝试Google新闻...")
@@ -350,7 +506,7 @@ class UnifiedNewsAnalyzer:
         except Exception as e:
             logger.warning(f"[统一新闻工具] Google新闻获取失败: {e}")
         
-        # 优先级3: OpenAI全球新闻
+        # 优先级4: OpenAI全球新闻
         try:
             if hasattr(self.toolkit, 'get_global_news_openai'):
                 logger.info(f"[统一新闻工具] 尝试OpenAI全球新闻...")
@@ -578,11 +734,21 @@ def create_unified_news_tool(toolkit):
 功能:
 - 自动识别股票类型（A股/港股/美股）
 - 根据股票类型选择最佳新闻源
-- A股: 优先东方财富 -> Google中文 -> OpenAI
+- A股优先级:
+  1. 数据库缓存
+  2. Tushare多源聚合（新浪/东方财富/财联社/华尔街见闻等）
+  3. 东方财富实时新闻
+  4. Google中文新闻
+  5. OpenAI全球新闻
 - 港股: 优先Google -> OpenAI -> 实时新闻
 - 美股: 优先OpenAI -> Google英文 -> FinnHub
 - 返回格式化的新闻内容
 - 支持Google模型的特殊长度控制
+
+Tushare新闻优势：
+- 多数据源聚合，覆盖面广
+- 支持新浪、东方财富、财联社、华尔街见闻等主流财经媒体
+- 带情绪分析和重要性评级
 """
     
     return get_stock_news_unified

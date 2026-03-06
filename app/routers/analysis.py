@@ -22,6 +22,9 @@ from app.models.analysis import (
     AnalysisTaskResponse, AnalysisBatchResponse, AnalysisHistoryQuery
 )
 
+# 🔴 新增：导入交易员JSON解析器
+from tradingagents.agents.utils.trader_json_parser import parse_trader_json, extract_decision_summary
+
 router = APIRouter()
 logger = logging.getLogger("webapi")
 
@@ -162,6 +165,9 @@ async def get_task_status_new(
                     "symbol": task_result.get("symbol") or task_result.get("stock_code"),
                     "stock_code": task_result.get("symbol") or task_result.get("stock_code"),  # 兼容字段
                     "stock_symbol": task_result.get("symbol") or task_result.get("stock_code"),
+                    "stock_name": task_result.get("stock_name"),
+                    "result_data": task_result.get("result"),  # 🔥 修复：从 MongoDB 的 result 字段获取分析结果
+                    "execution_time": task_result.get("result", {}).get("execution_time"),
                     "source": "mongodb_tasks"  # 标记数据来源
                 }
 
@@ -485,6 +491,29 @@ async def get_task_result(
 
                 result_data['reports'] = cleaned_reports
                 logger.info(f"📊 [RESULT] 清理reports字段，包含 {len(cleaned_reports)} 个有效报告")
+
+                # 🔴 新增：解析交易员JSON输出
+                final_decision = cleaned_reports.get('final_trade_decision', '')
+                if final_decision:
+                    try:
+                        parsed = parse_trader_json(final_decision)
+                        # 存储结构化数据
+                        result_data['trader_decision'] = {
+                            'action': parsed.get('action'),
+                            'target_price': parsed.get('target_price'),
+                            'stop_loss': parsed.get('stop_loss'),
+                            'risk_reward_ratio': parsed.get('risk_reward_ratio'),
+                            'position_size_percent': parsed.get('position_size_percent'),
+                            'confidence': parsed.get('confidence'),
+                            'risk_score': parsed.get('risk_score'),
+                            'parsing_error': parsed.get('parsing_error', False)
+                        }
+                        # 生成简短摘要
+                        result_data['decision_summary'] = extract_decision_summary(parsed)
+                        logger.info(f"📊 [RESULT] 交易员决策解析: action={parsed.get('action')}, target={parsed.get('target_price')}, stop_loss={parsed.get('stop_loss')}")
+                    except Exception as e:
+                        logger.warning(f"⚠️ [RESULT] 交易员JSON解析失败: {e}")
+                        result_data['trader_decision'] = {'parsing_error': True}
 
                 # 如果清理后没有有效报告，设置为空字典
                 if not cleaned_reports:

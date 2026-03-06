@@ -8,6 +8,7 @@ from langgraph.prebuilt import ToolNode
 from tradingagents.agents import *
 from tradingagents.agents.utils.agent_states import AgentState
 from tradingagents.agents.utils.agent_utils import Toolkit
+from tradingagents.agents.analysts.gatekeeper import create_gatekeeper
 
 from .conditional_logic import ConditionalLogic
 
@@ -156,8 +157,14 @@ class GraphSetup:
             self.deep_thinking_llm, self.risk_manager_memory
         )
 
+        # 🔴 创建预检门卫节点
+        gatekeeper_node = create_gatekeeper(self.quick_thinking_llm, self.toolkit)
+
         # Create workflow
         workflow = StateGraph(AgentState)
+
+        # 🔴 添加预检门卫节点
+        workflow.add_node("Gatekeeper", gatekeeper_node)
 
         # Add analyst nodes to the graph
         for analyst_type, node in analyst_nodes.items():
@@ -177,10 +184,22 @@ class GraphSetup:
         workflow.add_node("Safe Analyst", safe_analyst)
         workflow.add_node("Risk Judge", risk_manager_node)
 
-        # Define edges
-        # Start with the first analyst
-        first_analyst = selected_analysts[0]
-        workflow.add_edge(START, f"{first_analyst.capitalize()} Analyst")
+        # 🔴 定义边：START -> Gatekeeper -> 条件判断 -> 分析师或END
+        workflow.add_edge(START, "Gatekeeper")
+
+        # 预检门卫条件路由
+        first_analyst_node = f"{selected_analysts[0].capitalize()} Analyst"
+        workflow.add_conditional_edges(
+            "Gatekeeper",
+            self.conditional_logic.should_continue_gatekeeper,
+            {
+                "Market Analyst": first_analyst_node,  # 放行，进入分析师流程
+                "END": END,  # 拦截，直接结束
+            },
+        )
+
+        # 🔴 修改：分析师从第一个分析师开始（不再是START）
+        # 第一个分析师由Gatekeeper的路由决定
 
         # Connect analysts in sequence
         for i, analyst_type in enumerate(selected_analysts):

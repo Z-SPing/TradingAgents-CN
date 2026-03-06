@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     ALLOWED_HOSTS: List[str] = Field(default_factory=lambda: ["*"])
 
     # MongoDB配置
+    MONGODB_ENABLED: bool = Field(default=False, description="是否启用 MongoDB")
     MONGODB_HOST: str = Field(default="localhost")
     MONGODB_PORT: int = Field(default=27017)
     MONGODB_USERNAME: str = Field(default="")
@@ -124,6 +125,11 @@ class Settings(BaseSettings):
     BCRYPT_ROUNDS: int = Field(default=12)
     SESSION_EXPIRE_HOURS: int = Field(default=24)
     CSRF_SECRET: str = Field(default="change-me-csrf-secret")
+
+    # 静态用户配置（当 MONGODB_ENABLED=false 时使用）
+    DEFAULT_USERNAME: str = Field(default="admin", description="静态模式下的默认用户名")
+    DEFAULT_PASSWORD: str = Field(default="admin123", description="静态模式下的默认密码")
+    DEFAULT_USER_IS_ADMIN: bool = Field(default=True, description="静态模式下用户是否为管理员")
 
     # 外部服务配置
     STOCK_DATA_API_URL: str = Field(default="")
@@ -269,6 +275,11 @@ class Settings(BaseSettings):
     # 美股数据源配置（按需获取+缓存模式）
     US_DATA_CACHE_HOURS: int = Field(default=24, ge=1, le=168, description="美股数据缓存时长（小时）")
     US_DEFAULT_DATA_SOURCE: str = Field(default="yfinance", description="美股默认数据源（yfinance/finnhub）")
+
+    # ===== 预检门卫配置 =====
+    GATEKEEPER_ENABLED: bool = Field(default=True, description="是否启用预检门卫（IPO日期检查）")
+    GATEKEEPER_MIN_LISTING_DAYS: int = Field(default=180, ge=0, description="上市天数阈值（天），不足则拦截")
+    GATEKEEPER_REPORT_ON_BLOCK: bool = Field(default=True, description="被拦截时是否生成简要报告")
 
     # ===== 新闻数据同步服务配置 =====
     NEWS_SYNC_ENABLED: bool = Field(default=True)

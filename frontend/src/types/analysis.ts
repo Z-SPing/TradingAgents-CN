@@ -41,6 +41,41 @@ export interface AnalysisResult {
   tokens_used: number
   execution_time: number
   error_message?: string
+  // 🔴 新增：交易员结构化决策
+  trader_decision?: TraderDecision
+  decision_summary?: string
+  // 🔴 新增：预检门卫结果
+  gatekeeper_passed?: boolean
+  gatekeeper_reason?: string
+  analysis_blocked?: boolean
+}
+
+// 🔴 新增：交易员结构化决策类型
+export interface TraderDecision {
+  action: 'BUY' | 'HOLD' | 'SELL' | 'PASS'
+  entry_price?: number
+  target_price?: number
+  stop_loss?: number
+  risk_reward_ratio?: number
+  position_size_percent?: number
+  confidence?: number
+  risk_score?: number
+  parsing_error?: boolean
+}
+
+// 🔴 新增：交易员动作中文映射
+export const ActionLabels: Record<string, string> = {
+  BUY: '买入',
+  HOLD: '持有',
+  SELL: '卖出',
+  PASS: '观望'
+}
+
+export const ActionColors: Record<string, string> = {
+  BUY: 'success',
+  HOLD: 'warning',
+  SELL: 'danger',
+  PASS: 'info'
 }
 
 // 分析任务

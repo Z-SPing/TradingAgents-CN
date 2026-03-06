@@ -10,10 +10,11 @@ logger = get_logger("default")
 class ConditionalLogic:
     """Handles conditional logic for determining graph flow."""
 
-    def __init__(self, max_debate_rounds=1, max_risk_discuss_rounds=1):
+    def __init__(self, max_debate_rounds=1, max_risk_discuss_rounds=1, first_analyst="Market"):
         """Initialize with configuration parameters."""
         self.max_debate_rounds = max_debate_rounds
         self.max_risk_discuss_rounds = max_risk_discuss_rounds
+        self.first_analyst = first_analyst  # 🔴 新增：第一个分析师类型
 
     def should_continue_market(self, state: AgentState):
         """Determine if market analysis should continue."""
@@ -240,3 +241,31 @@ class ConditionalLogic:
 
         logger.info(f"🔄 [风险讨论控制] 继续讨论 -> {next_speaker}")
         return next_speaker
+
+    def should_continue_gatekeeper(self, state: AgentState) -> str:
+        """
+        判断预检门卫是否通过
+
+        Returns:
+            str: 下一个节点名称
+                - 通过: 第一个分析师节点
+                - 拦截: "END" (终止分析)
+        """
+        gatekeeper_passed = state.get("gatekeeper_passed", True)  # 默认通过
+        analysis_blocked = state.get("analysis_blocked", False)
+        gatekeeper_reason = state.get("gatekeeper_reason", "")
+
+        logger.info("=" * 60)
+        logger.info("🔍 [预检门卫控制] 条件判断")
+        logger.info(f"🔍 [预检门卫控制] - gatekeeper_passed: {gatekeeper_passed}")
+        logger.info(f"🔍 [预检门卫控制] - analysis_blocked: {analysis_blocked}")
+        logger.info(f"🔍 [预检门卫控制] - reason: {gatekeeper_reason[:100] if gatekeeper_reason else 'N/A'}...")
+
+        if analysis_blocked or not gatekeeper_passed:
+            logger.warning("🚫 [预检门卫控制] 拦截！终止后续分析流程")
+            return "END"
+        else:
+            # 返回第一个分析师节点名称（由ConditionalLogic初始化时设置）
+            first_analyst_node = f"{self.first_analyst.capitalize()} Analyst"
+            logger.info(f"✅ [预检门卫控制] 放行！继续进入 {first_analyst_node}")
+            return "Market Analyst"  # 固定返回，实际路由在setup.py中映射
