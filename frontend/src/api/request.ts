@@ -467,7 +467,7 @@ export const testApiConnection = async (): Promise<boolean> => {
     const response = await request.get('/api/health', {
       timeout: 5000,
       skipErrorHandler: true
-    })
+    } as RequestConfig)
 
     console.log('🔍 [API_TEST] 健康检查成功:', response.data)
     return true
@@ -570,13 +570,22 @@ export class ApiClient {
     filename?: string,
     config?: RequestConfig
   ): Promise<void> {
-    // 对于 blob 响应，响应拦截器返回的就是 blob 数据
-    const blobData = await request.get(url, {
-      responseType: 'blob',
-      ...config
+    // 对于 blob 响应，使用 fetch 直接请求
+    const baseUrl = import.meta.env.VITE_API_BASE_URL || ''
+    const token = localStorage.getItem('auth-token')
+
+    const fetchResponse = await fetch(`${baseUrl}${url}`, {
+      method: 'GET',
+      headers: {
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      }
     })
 
-    const blob = new Blob([blobData])
+    if (!fetchResponse.ok) {
+      throw new Error(`下载失败: ${fetchResponse.statusText}`)
+    }
+
+    const blob = await fetchResponse.blob()
     const downloadUrl = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = downloadUrl

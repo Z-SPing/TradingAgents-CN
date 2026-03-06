@@ -321,9 +321,9 @@ const llmConfigs = ref<LLMConfig[]>([]) // 存储所有模型配置
 // 获取模型配置列表
 const fetchLLMConfigs = async () => {
   try {
-    const response = await configApi.getSystemConfig()
-    if (response.success && response.data?.llm_configs) {
-      llmConfigs.value = response.data.llm_configs
+    const config = await configApi.getSystemConfig()
+    if (config?.llm_configs) {
+      llmConfigs.value = config.llm_configs
     }
   } catch (error) {
     console.error('获取模型配置失败:', error)
@@ -757,7 +757,8 @@ const formatTime = (time: string) => {
 }
 
 // 将分析师英文名称转换为中文
-const formatAnalysts = (analysts: string[]) => {
+const formatAnalysts = (analysts: string[] | undefined) => {
+  if (!analysts || analysts.length === 0) return '-'
   const analystNameMap: Record<string, string> = {
     'market': '市场分析师',
     'fundamentals': '基本面分析师',

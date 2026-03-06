@@ -444,8 +444,8 @@ const showSyncCompletionNotification = (status: string) => {
 }
 
 // 获取状态类型
-const getStatusType = (status?: string) => {
-  const typeMap: Record<string, string> = {
+const getStatusType = (status?: string): 'warning' | 'primary' | 'success' | 'info' | 'danger' | undefined => {
+  const typeMap: Record<string, 'warning' | 'primary' | 'success' | 'info' | 'danger'> = {
     idle: 'info',
     running: 'warning',
     success: 'success',

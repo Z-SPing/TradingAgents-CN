@@ -152,19 +152,32 @@ export class OperationLogsApi {
   /**
    * 导出操作日志为CSV
    */
-  static exportOperationLogsCSV(params: {
+  static async exportOperationLogsCSV(params: {
     start_date?: string
     end_date?: string
     action_type?: string
   } = {}): Promise<Blob> {
+    // 使用 fetch 直接请求 blob
+    const url = import.meta.env.VITE_API_BASE_URL || ''
+    const token = localStorage.getItem('auth-token')
+
     const queryParams = new URLSearchParams()
-    
     if (params.start_date) queryParams.append('start_date', params.start_date)
     if (params.end_date) queryParams.append('end_date', params.end_date)
     if (params.action_type) queryParams.append('action_type', params.action_type)
-    
-    const url = `/api/system/logs/export/csv${queryParams.toString() ? '?' + queryParams.toString() : ''}`
-    return ApiClient.get(url, { responseType: 'blob' })
+
+    const response = await fetch(`${url}/api/system/logs/export/csv?${queryParams.toString()}`, {
+      method: 'GET',
+      headers: {
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      }
+    })
+
+    if (!response.ok) {
+      throw new Error(`导出失败: ${response.statusText}`)
+    }
+
+    return response.blob()
   }
 }
 

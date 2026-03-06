@@ -160,65 +160,79 @@ export interface SettingMeta {
 // 配置管理API
 export const configApi = {
   // 获取系统配置
-  getSystemConfig(): Promise<SystemConfig> {
-    return ApiClient.get('/api/config/system')
+  async getSystemConfig(): Promise<SystemConfig> {
+    const res = await ApiClient.get<SystemConfig>('/api/config/system')
+    return res.data
   },
 
   // ========== 大模型厂家管理 ==========
 
   // 获取所有大模型厂家
-  getLLMProviders(): Promise<LLMProvider[]> {
-    return ApiClient.get('/api/config/llm/providers')
+  async getLLMProviders(): Promise<LLMProvider[]> {
+    const res = await ApiClient.get<LLMProvider[]>('/api/config/llm/providers')
+    return res.data
   },
 
   // 添加大模型厂家
-  addLLMProvider(provider: Partial<LLMProvider>): Promise<{ message: string; id: string }> {
-    return ApiClient.post('/api/config/llm/providers', provider)
+  async addLLMProvider(provider: Partial<LLMProvider>): Promise<{ message: string; id: string }> {
+    const res = await ApiClient.post<{ message: string; id: string }>('/api/config/llm/providers', provider)
+    return res.data
   },
 
   // 更新大模型厂家
-  updateLLMProvider(id: string, provider: Partial<LLMProvider>): Promise<{ message: string }> {
-    return ApiClient.put(`/api/config/llm/providers/${id}`, provider)
+  async updateLLMProvider(id: string, provider: Partial<LLMProvider>): Promise<{ message: string }> {
+    const res = await ApiClient.put<{ message: string }>(`/api/config/llm/providers/${id}`, provider)
+    return res.data
   },
 
   // 删除大模型厂家
-  deleteLLMProvider(id: string): Promise<{ message: string }> {
-    return ApiClient.delete(`/api/config/llm/providers/${id}`)
+  async deleteLLMProvider(id: string): Promise<{ message: string }> {
+    const res = await ApiClient.delete<{ message: string }>(`/api/config/llm/providers/${id}`)
+    return res.data
   },
 
   // 启用/禁用大模型厂家
-  toggleLLMProvider(id: string, isActive: boolean): Promise<{ message: string }> {
-    return ApiClient.patch(`/api/config/llm/providers/${id}/toggle`, { is_active: isActive })
+  async toggleLLMProvider(id: string, isActive: boolean): Promise<{ message: string }> {
+    const res = await ApiClient.patch<{ message: string }>(`/api/config/llm/providers/${id}/toggle`, { is_active: isActive })
+    return res.data
   },
 
   // 迁移环境变量到厂家管理
-  migrateEnvToProviders(): Promise<{ message: string; data: any }> {
-    return ApiClient.post('/api/config/llm/providers/migrate-env')
+  async migrateEnvToProviders(): Promise<{ message: string; data: any }> {
+    const res = await ApiClient.post<{ message: string; data: any }>('/api/config/llm/providers/migrate-env')
+    return res.data
   },
 
   // 🆕 初始化聚合渠道厂家配置
-  initAggregatorProviders(): Promise<{ success: boolean; message: string; data: { added_count: number; skipped_count: number } }> {
-    return ApiClient.post('/api/config/llm/providers/init-aggregators')
+  async initAggregatorProviders(): Promise<{ success: boolean; message: string; data: { added_count: number; skipped_count: number } }> {
+    const res = await ApiClient.post<{ success: boolean; message: string; data: { added_count: number; skipped_count: number } }>('/api/config/llm/providers/init-aggregators')
+    return res.data
   },
 
   // 测试厂家API
-  testProviderAPI(providerId: string): Promise<{ success: boolean; message: string; data?: any }> {
-    return ApiClient.post(`/api/config/llm/providers/${providerId}/test`)
+  async testProviderAPI(providerId: string): Promise<{ success: boolean; message: string; data?: any }> {
+    const res = await ApiClient.post<{ success: boolean; message: string; data?: any }>(`/api/config/llm/providers/${providerId}/test`)
+    return res.data
   },
 
   // 获取可用的模型列表（按厂家分组）
-  getAvailableModels(): Promise<Array<{
+  async getAvailableModels(): Promise<Array<{
     provider: string
     provider_name: string
     models: Array<{ name: string; display_name: string }>
   }>> {
-    return ApiClient.get('/api/config/models')
+    const res = await ApiClient.get<Array<{
+      provider: string
+      provider_name: string
+      models: Array<{ name: string; display_name: string }>
+    }>>('/api/config/models')
+    return res.data
   },
 
   // ========== 模型目录管理 ==========
 
   // 获取所有模型目录
-  getModelCatalog(): Promise<Array<{
+  async getModelCatalog(): Promise<Array<{
     provider: string
     provider_name: string
     models: Array<{
@@ -235,11 +249,28 @@ export const configApi = {
       capabilities?: string[]
     }>
   }>> {
-    return ApiClient.get('/api/config/model-catalog')
+    const res = await ApiClient.get<Array<{
+      provider: string
+      provider_name: string
+      models: Array<{
+        name: string
+        display_name: string
+        description?: string
+        context_length?: number
+        max_tokens?: number
+        input_price_per_1k?: number
+        output_price_per_1k?: number
+        currency?: string
+        is_deprecated?: boolean
+        release_date?: string
+        capabilities?: string[]
+      }>
+    }>>('/api/config/model-catalog')
+    return res.data
   },
 
   // 获取指定厂家的模型目录
-  getProviderModelCatalog(provider: string): Promise<{
+  async getProviderModelCatalog(provider: string): Promise<{
     provider: string
     provider_name: string
     models: Array<{
@@ -256,30 +287,50 @@ export const configApi = {
       capabilities?: string[]
     }>
   }> {
-    return ApiClient.get(`/api/config/model-catalog/${provider}`)
+    const res = await ApiClient.get<{
+      provider: string
+      provider_name: string
+      models: Array<{
+        name: string
+        display_name: string
+        description?: string
+        context_length?: number
+        max_tokens?: number
+        input_price_per_1k?: number
+        output_price_per_1k?: number
+        currency?: string
+        is_deprecated?: boolean
+        release_date?: string
+        capabilities?: string[]
+      }>
+    }>(`/api/config/model-catalog/${provider}`)
+    return res.data
   },
 
   // 保存模型目录
-  saveModelCatalog(catalog: {
+  async saveModelCatalog(catalog: {
     provider: string
     provider_name: string
     models: Array<{ name: string; display_name: string; description?: string }>
   }): Promise<{ success: boolean; message: string }> {
-    return ApiClient.post('/api/config/model-catalog', catalog)
+    const res = await ApiClient.post<{ success: boolean; message: string }>('/api/config/model-catalog', catalog)
+    return res.data
   },
 
   // 删除模型目录
-  deleteModelCatalog(provider: string): Promise<{ success: boolean; message: string }> {
-    return ApiClient.delete(`/api/config/model-catalog/${provider}`)
+  async deleteModelCatalog(provider: string): Promise<{ success: boolean; message: string }> {
+    const res = await ApiClient.delete<{ success: boolean; message: string }>(`/api/config/model-catalog/${provider}`)
+    return res.data
   },
 
   // 初始化默认模型目录
-  initModelCatalog(): Promise<{ success: boolean; message: string }> {
-    return ApiClient.post('/api/config/model-catalog/init')
+  async initModelCatalog(): Promise<{ success: boolean; message: string }> {
+    const res = await ApiClient.post<{ success: boolean; message: string }>('/api/config/model-catalog/init')
+    return res.data
   },
 
   // 从厂家 API 获取模型列表
-  fetchProviderModels(provider: string): Promise<{
+  async fetchProviderModels(provider: string): Promise<{
     success: boolean
     message?: string
     models?: Array<{
@@ -288,181 +339,223 @@ export const configApi = {
       context_length?: number
     }>
   }> {
-    return ApiClient.post(`/api/config/llm/providers/${provider}/fetch-models`)
+    const res = await ApiClient.post<{
+      success: boolean
+      message?: string
+      models?: Array<{
+        id: string
+        name: string
+        context_length?: number
+      }>
+    }>(`/api/config/llm/providers/${provider}/fetch-models`)
+    return res.data
   },
 
   // ========== 大模型配置管理 ==========
 
   // 获取所有大模型配置
-  getLLMConfigs(): Promise<LLMConfig[]> {
-    return ApiClient.get('/api/config/llm')
+  async getLLMConfigs(): Promise<LLMConfig[]> {
+    const res = await ApiClient.get<LLMConfig[]>('/api/config/llm')
+    return res.data
   },
 
   // 添加或更新大模型配置
-  updateLLMConfig(config: Partial<LLMConfig>): Promise<{ message: string; model_name: string }> {
-    return ApiClient.post('/api/config/llm', config)
+  async updateLLMConfig(config: Partial<LLMConfig>): Promise<{ message: string; model_name: string }> {
+    const res = await ApiClient.post<{ message: string; model_name: string }>('/api/config/llm', config)
+    return res.data
   },
 
   // 删除大模型配置
-  deleteLLMConfig(provider: string, modelName: string): Promise<{ message: string }> {
-    return ApiClient.delete(`/api/config/llm/${provider}/${modelName}`)
+  async deleteLLMConfig(provider: string, modelName: string): Promise<{ message: string }> {
+    const res = await ApiClient.delete<{ message: string }>(`/api/config/llm/${provider}/${modelName}`)
+    return res.data
   },
 
   // 设置默认大模型
-  setDefaultLLM(name: string): Promise<{ message: string; default_llm: string }> {
-    return ApiClient.post('/api/config/llm/set-default', { name })
+  async setDefaultLLM(name: string): Promise<{ message: string; default_llm: string }> {
+    const res = await ApiClient.post<{ message: string; default_llm: string }>('/api/config/llm/set-default', { name })
+    return res.data
   },
 
   // 获取所有数据源配置
-  getDataSourceConfigs(): Promise<DataSourceConfig[]> {
-    return ApiClient.get('/api/config/datasource')
+  async getDataSourceConfigs(): Promise<DataSourceConfig[]> {
+    const res = await ApiClient.get<DataSourceConfig[]>('/api/config/datasource')
+    return res.data
   },
 
   // 添加数据源配置
-  addDataSourceConfig(config: Partial<DataSourceConfig>): Promise<{ message: string; name: string }> {
-    return ApiClient.post('/api/config/datasource', config)
+  async addDataSourceConfig(config: Partial<DataSourceConfig>): Promise<{ message: string; name: string }> {
+    const res = await ApiClient.post<{ message: string; name: string }>('/api/config/datasource', config)
+    return res.data
   },
 
   // 设置默认数据源
-  setDefaultDataSource(name: string): Promise<{ message: string; default_data_source: string }> {
-    return ApiClient.post('/api/config/datasource/set-default', { name })
+  async setDefaultDataSource(name: string): Promise<{ message: string; default_data_source: string }> {
+    const res = await ApiClient.post<{ message: string; default_data_source: string }>('/api/config/datasource/set-default', { name })
+    return res.data
   },
 
   // 更新数据源配置
-  updateDataSourceConfig(name: string, config: Partial<DataSourceConfig>): Promise<{ message: string }> {
-    return ApiClient.put(`/api/config/datasource/${name}`, config)
+  async updateDataSourceConfig(name: string, config: Partial<DataSourceConfig>): Promise<{ message: string }> {
+    const res = await ApiClient.put<{ message: string }>(`/api/config/datasource/${name}`, config)
+    return res.data
   },
 
   // 删除数据源配置
-  deleteDataSourceConfig(name: string): Promise<{ message: string }> {
-    return ApiClient.delete(`/api/config/datasource/${name}`)
+  async deleteDataSourceConfig(name: string): Promise<{ message: string }> {
+    const res = await ApiClient.delete<{ message: string }>(`/api/config/datasource/${name}`)
+    return res.data
   },
 
   // 市场分类管理
-  getMarketCategories(): Promise<MarketCategory[]> {
-    return ApiClient.get('/api/config/market-categories')
+  async getMarketCategories(): Promise<MarketCategory[]> {
+    const res = await ApiClient.get<MarketCategory[]>('/api/config/market-categories')
+    return res.data
   },
 
-  addMarketCategory(category: Partial<MarketCategory>): Promise<{ message: string; id: string }> {
-    return ApiClient.post('/api/config/market-categories', category)
+  async addMarketCategory(category: Partial<MarketCategory>): Promise<{ message: string; id: string }> {
+    const res = await ApiClient.post<{ message: string; id: string }>('/api/config/market-categories', category)
+    return res.data
   },
 
-  updateMarketCategory(id: string, category: Partial<MarketCategory>): Promise<{ message: string }> {
-    return ApiClient.put(`/api/config/market-categories/${id}`, category)
+  async updateMarketCategory(id: string, category: Partial<MarketCategory>): Promise<{ message: string }> {
+    const res = await ApiClient.put<{ message: string }>(`/api/config/market-categories/${id}`, category)
+    return res.data
   },
 
-  deleteMarketCategory(id: string): Promise<{ message: string }> {
-    return ApiClient.delete(`/api/config/market-categories/${id}`)
+  async deleteMarketCategory(id: string): Promise<{ message: string }> {
+    const res = await ApiClient.delete<{ message: string }>(`/api/config/market-categories/${id}`)
+    return res.data
   },
 
   // 数据源分组管理
-  getDataSourceGroupings(): Promise<DataSourceGrouping[]> {
-    return ApiClient.get('/api/config/datasource-groupings')
+  async getDataSourceGroupings(): Promise<DataSourceGrouping[]> {
+    const res = await ApiClient.get<DataSourceGrouping[]>('/api/config/datasource-groupings')
+    return res.data
   },
 
-  addDataSourceToCategory(dataSourceName: string, categoryId: string, priority?: number): Promise<{ message: string }> {
-    return ApiClient.post('/api/config/datasource-groupings', {
+  async addDataSourceToCategory(dataSourceName: string, categoryId: string, priority?: number): Promise<{ message: string }> {
+    const res = await ApiClient.post<{ message: string }>('/api/config/datasource-groupings', {
       data_source_name: dataSourceName,
       market_category_id: categoryId,
       priority: priority || 0,
       enabled: true
     })
+    return res.data
   },
 
-  removeDataSourceFromCategory(dataSourceName: string, categoryId: string): Promise<{ message: string }> {
-    return ApiClient.delete(`/api/config/datasource-groupings/${dataSourceName}/${categoryId}`)
+  async removeDataSourceFromCategory(dataSourceName: string, categoryId: string): Promise<{ message: string }> {
+    const res = await ApiClient.delete<{ message: string }>(`/api/config/datasource-groupings/${dataSourceName}/${categoryId}`)
+    return res.data
   },
 
-  updateDataSourceGrouping(dataSourceName: string, categoryId: string, updates: Partial<DataSourceGrouping>): Promise<{ message: string }> {
-    return ApiClient.put(`/api/config/datasource-groupings/${dataSourceName}/${categoryId}`, updates)
+  async updateDataSourceGrouping(dataSourceName: string, categoryId: string, updates: Partial<DataSourceGrouping>): Promise<{ message: string }> {
+    const res = await ApiClient.put<{ message: string }>(`/api/config/datasource-groupings/${dataSourceName}/${categoryId}`, updates)
+    return res.data
   },
 
   // 批量更新分类内数据源排序
-  updateCategoryDataSourceOrder(categoryId: string, orderedDataSources: Array<{name: string, priority: number}>): Promise<{ message: string }> {
-    return ApiClient.put(`/api/config/market-categories/${categoryId}/datasource-order`, {
+  async updateCategoryDataSourceOrder(categoryId: string, orderedDataSources: Array<{name: string, priority: number}>): Promise<{ message: string }> {
+    const res = await ApiClient.put<{ message: string }>(`/api/config/market-categories/${categoryId}/datasource-order`, {
       data_sources: orderedDataSources
     })
+    return res.data
   },
 
   // 获取系统设置元数据
-  getSystemSettingsMeta(): Promise<{ items: SettingMeta[] }> {
-    return ApiClient.get('/api/config/settings/meta').then((r: any) => r.data)
+  async getSystemSettingsMeta(): Promise<{ items: SettingMeta[] }> {
+    const res = await ApiClient.get<{ items: SettingMeta[] }>('/api/config/settings/meta')
+    return res.data
   },
 
 
   // ========== 数据库配置管理 ==========
 
   // 获取所有数据库配置
-  getDatabaseConfigs(): Promise<DatabaseConfig[]> {
-    return ApiClient.get('/api/config/database')
+  async getDatabaseConfigs(): Promise<DatabaseConfig[]> {
+    const res = await ApiClient.get<DatabaseConfig[]>('/api/config/database')
+    return res.data
   },
 
   // 获取指定的数据库配置
-  getDatabaseConfig(dbName: string): Promise<DatabaseConfig> {
-    return ApiClient.get(`/api/config/database/${encodeURIComponent(dbName)}`)
+  async getDatabaseConfig(dbName: string): Promise<DatabaseConfig> {
+    const res = await ApiClient.get<DatabaseConfig>(`/api/config/database/${encodeURIComponent(dbName)}`)
+    return res.data
   },
 
   // 添加数据库配置
-  addDatabaseConfig(config: Partial<DatabaseConfig>): Promise<{ success: boolean; message: string }> {
-    return ApiClient.post('/api/config/database', config)
+  async addDatabaseConfig(config: Partial<DatabaseConfig>): Promise<{ success: boolean; message: string }> {
+    const res = await ApiClient.post<{ success: boolean; message: string }>('/api/config/database', config)
+    return res.data
   },
 
   // 更新数据库配置
-  updateDatabaseConfig(dbName: string, config: Partial<DatabaseConfig>): Promise<{ success: boolean; message: string }> {
-    return ApiClient.put(`/api/config/database/${encodeURIComponent(dbName)}`, config)
+  async updateDatabaseConfig(dbName: string, config: Partial<DatabaseConfig>): Promise<{ success: boolean; message: string }> {
+    const res = await ApiClient.put<{ success: boolean; message: string }>(`/api/config/database/${encodeURIComponent(dbName)}`, config)
+    return res.data
   },
 
   // 删除数据库配置
-  deleteDatabaseConfig(dbName: string): Promise<{ success: boolean; message: string }> {
-    return ApiClient.delete(`/api/config/database/${encodeURIComponent(dbName)}`)
+  async deleteDatabaseConfig(dbName: string): Promise<{ success: boolean; message: string }> {
+    const res = await ApiClient.delete<{ success: boolean; message: string }>(`/api/config/database/${encodeURIComponent(dbName)}`)
+    return res.data
   },
 
   // 测试数据库配置连接
-  testDatabaseConfig(dbName: string): Promise<ConfigTestResponse> {
-    return ApiClient.post(`/api/config/database/${encodeURIComponent(dbName)}/test`)
+  async testDatabaseConfig(dbName: string): Promise<ConfigTestResponse> {
+    const res = await ApiClient.post<ConfigTestResponse>(`/api/config/database/${encodeURIComponent(dbName)}/test`)
+    return res.data
   },
 
   // 获取系统设置
-  getSystemSettings(): Promise<Record<string, any>> {
-    return ApiClient.get('/api/config/settings')
+  async getSystemSettings(): Promise<Record<string, any>> {
+    const res = await ApiClient.get<Record<string, any>>('/api/config/settings')
+    return res.data
   },
 
   // 获取默认模型配置
-  getDefaultModels(): Promise<{ quick_analysis_model: string; deep_analysis_model: string }> {
-    return ApiClient.get('/api/config/settings').then(settings => ({
-      quick_analysis_model: settings.quick_analysis_model || 'qwen-turbo',
-      deep_analysis_model: settings.deep_analysis_model || 'qwen-max'
-    }))
+  async getDefaultModels(): Promise<{ quick_analysis_model: string; deep_analysis_model: string }> {
+    const res = await ApiClient.get<Record<string, any>>('/api/config/settings')
+    return {
+      quick_analysis_model: res.data.quick_analysis_model || 'qwen-turbo',
+      deep_analysis_model: res.data.deep_analysis_model || 'qwen-max'
+    }
   },
 
   // 更新系统设置
-  updateSystemSettings(settings: Record<string, any>): Promise<{ message: string }> {
-    return ApiClient.put('/api/config/settings', settings)
+  async updateSystemSettings(settings: Record<string, any>): Promise<{ message: string }> {
+    const res = await ApiClient.put<{ message: string }>('/api/config/settings', settings)
+    return res.data
   },
 
   // 测试配置连接
-  testConfig(testRequest: ConfigTestRequest): Promise<ConfigTestResponse> {
-    return ApiClient.post('/api/config/test', testRequest)
+  async testConfig(testRequest: ConfigTestRequest): Promise<ConfigTestResponse> {
+    const res = await ApiClient.post<ConfigTestResponse>('/api/config/test', testRequest)
+    return res.data
   },
 
   // 导出配置
-  exportConfig(): Promise<{ message: string; data: any; exported_at: string }> {
-    return ApiClient.post('/api/config/export')
+  async exportConfig(): Promise<{ message: string; data: any; exported_at: string }> {
+    const res = await ApiClient.post<{ message: string; data: any; exported_at: string }>('/api/config/export')
+    return res.data
   },
 
   // 导入配置
-  importConfig(configData: Record<string, any>): Promise<{ message: string }> {
-    return ApiClient.post('/api/config/import', configData)
+  async importConfig(configData: Record<string, any>): Promise<{ message: string }> {
+    const res = await ApiClient.post<{ message: string }>('/api/config/import', configData)
+    return res.data
   },
 
   // 迁移传统配置
-  migrateLegacyConfig(): Promise<{ message: string }> {
-    return ApiClient.post('/api/config/migrate-legacy')
+  async migrateLegacyConfig(): Promise<{ message: string }> {
+    const res = await ApiClient.post<{ message: string }>('/api/config/migrate-legacy')
+    return res.data
   },
 
   // 配置重载
-  reloadConfig(): Promise<{ success: boolean; message: string; data?: any }> {
-    return ApiClient.post('/api/config/reload')
+  async reloadConfig(): Promise<{ success: boolean; message: string; data?: any }> {
+    const res = await ApiClient.post<{ success: boolean; message: string; data?: any }>('/api/config/reload')
+    return res.data
   }
 }
 

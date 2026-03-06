@@ -149,14 +149,29 @@ export const databaseApi = {
   },
 
   // 导出数据
-  exportData(options: {
+  async exportData(options: {
     collections?: string[]
     format?: string
     sanitize?: boolean  // 是否脱敏（清空敏感字段，用于演示系统）
   }): Promise<Blob> {
-    return ApiClient.post('/api/system/database/export', options, {
-      responseType: 'blob'
+    // 使用 fetch 直接请求，因为 ApiClient 会解析响应为 JSON
+    const url = import.meta.env.VITE_API_BASE_URL || ''
+    const token = localStorage.getItem('auth-token')
+
+    const response = await fetch(`${url}/api/system/database/export`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(options)
     })
+
+    if (!response.ok) {
+      throw new Error(`导出失败: ${response.statusText}`)
+    }
+
+    return response.blob()
   },
 
   // 清理旧数据

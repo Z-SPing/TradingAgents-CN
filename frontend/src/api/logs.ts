@@ -55,39 +55,57 @@ export const LogsApi = {
   /**
    * 获取日志文件列表
    */
-  listLogFiles(): Promise<LogFileInfo[]> {
-    return ApiClient.get('/api/system/system-logs/files')
+  async listLogFiles(): Promise<LogFileInfo[]> {
+    const res = await ApiClient.get<LogFileInfo[]>('/api/system/system-logs/files')
+    return res.data
   },
 
   /**
    * 读取日志文件内容
    */
-  readLogFile(request: LogReadRequest): Promise<LogContentResponse> {
-    return ApiClient.post('/api/system/system-logs/read', request)
+  async readLogFile(request: LogReadRequest): Promise<LogContentResponse> {
+    const res = await ApiClient.post<LogContentResponse>('/api/system/system-logs/read', request)
+    return res.data
   },
 
   /**
    * 导出日志文件
    */
   async exportLogs(request: LogExportRequest): Promise<Blob> {
-    const response = await ApiClient.post('/api/system/system-logs/export', request, {
-      responseType: 'blob'
+    // 使用 fetch 直接请求 blob
+    const url = import.meta.env.VITE_API_BASE_URL || ''
+    const token = localStorage.getItem('auth-token')
+
+    const response = await fetch(`${url}/api/system/system-logs/export`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(request)
     })
-    return response as unknown as Blob
+
+    if (!response.ok) {
+      throw new Error(`导出失败: ${response.statusText}`)
+    }
+
+    return response.blob()
   },
 
   /**
    * 获取日志统计信息
    */
-  getStatistics(days: number = 7): Promise<LogStatistics> {
-    return ApiClient.get('/api/system/system-logs/statistics', { params: { days } })
+  async getStatistics(days: number = 7): Promise<LogStatistics> {
+    const res = await ApiClient.get<LogStatistics>('/api/system/system-logs/statistics', { params: { days } })
+    return res.data
   },
 
   /**
    * 删除日志文件
    */
-  deleteLogFile(filename: string): Promise<{ success: boolean; message: string }> {
-    return ApiClient.delete(`/api/system/system-logs/files/${filename}`)
+  async deleteLogFile(filename: string): Promise<{ success: boolean; message: string }> {
+    const res = await ApiClient.delete<{ success: boolean; message: string }>(`/api/system/system-logs/files/${filename}`)
+    return res.data
   }
 }
 
