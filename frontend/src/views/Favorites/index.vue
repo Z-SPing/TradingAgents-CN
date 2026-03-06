@@ -7,6 +7,9 @@
       </h1>
       <p class="page-description">
         管理您关注的股票
+        <el-tag v-if="showTradingTimeHint" type="success" size="small" class="trading-tag">
+          交易中 · 自动刷新
+        </el-tag>
       </p>
     </div>
 
@@ -65,6 +68,26 @@
       <el-row :gutter="16" align="middle">
         <el-col :span="24">
           <div class="action-buttons">
+            <!-- 自动刷新开关 -->
+            <el-button-group>
+              <el-button
+                :type="autoRefreshEnabled ? 'success' : 'default'"
+                @click="toggleAutoRefresh"
+                :title="autoRefreshEnabled ? '点击暂停自动刷新' : '点击开启自动刷新'"
+              >
+                <el-icon>
+                  <VideoPause v-if="autoRefreshEnabled" />
+                  <VideoPlay v-else />
+                </el-icon>
+                {{ autoRefreshEnabled ? '暂停' : '自动' }}
+              </el-button>
+              <el-button disabled class="countdown-btn" v-if="hasAStocks">
+                <span :class="{ 'text-muted': !autoRefreshEnabled }">
+                  {{ formatCountdown }}
+                </span>
+              </el-button>
+            </el-button-group>
+
             <el-button @click="refreshData">
               <el-icon><Refresh /></el-icon>
               刷新
@@ -499,7 +522,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import {
@@ -507,7 +530,9 @@ import {
   Search,
   Refresh,
   Plus,
-  Download
+  Download,
+  VideoPlay,
+  VideoPause
 } from '@element-plus/icons-vue'
 import { favoritesApi } from '@/api/favorites'
 import { tagsApi } from '@/api/tags'
@@ -691,6 +716,124 @@ const hasAStocks = computed(() => {
 const selectedStocksAreAllAShares = computed(() => {
   if (selectedStocks.value.length === 0) return false
   return selectedStocks.value.every(item => item.market === 'A股')
+})
+
+// ========== 自动刷新功能 ==========
+const AUTO_REFRESH_INTERVAL = 30 // 30秒刷新间隔（交易时间内合理频率）
+const autoRefreshEnabled = ref(true) // 默认开启自动刷新
+const countdown = ref(AUTO_REFRESH_INTERVAL) // 倒计时
+let refreshTimer: ReturnType<typeof setInterval> | null = null
+let countdownTimer: ReturnType<typeof setInterval> | null = null
+const isPageVisible = ref(true) // 页面是否可见
+
+// 检查是否在交易时间 (周一至周五 9:30-11:30, 13:00-15:00)
+const isInTradingHours = () => {
+  const now = new Date()
+  const day = now.getDay()
+  const hour = now.getHours()
+  const minute = now.getMinutes()
+  const time = hour * 60 + minute
+
+  // 周末不在交易时间
+  if (day === 0 || day === 6) return false
+
+  // 上午 9:30 - 11:30
+  if (time >= 9 * 60 + 30 && time <= 11 * 60 + 30) return true
+
+  // 下午 13:00 - 15:00
+  if (time >= 13 * 60 && time <= 15 * 60) return true
+
+  return false
+}
+
+// 自动刷新实时行情（静默，不显示loading）
+const autoRefreshQuotes = async () => {
+  if (!isPageVisible.value || !autoRefreshEnabled.value) return
+  if (favorites.value.length === 0) return
+
+  try {
+    // 只刷新A股自选股的实时行情
+    const hasAStocks = favorites.value.some(item => item.market === 'A股')
+    if (!hasAStocks) return
+
+    const res = await favoritesApi.syncRealtime('tushare')
+    if ((res as any)?.success) {
+      // 静默刷新列表获取最新价格
+      await loadFavorites()
+    }
+  } catch (error) {
+    // 静默失败，不打扰用户
+    console.warn('自动刷新行情失败:', error)
+  }
+}
+
+// 启动自动刷新
+const startAutoRefresh = () => {
+  stopAutoRefresh() // 先清除已有的定时器
+
+  countdown.value = AUTO_REFRESH_INTERVAL
+
+  // 倒计时定时器
+  countdownTimer = setInterval(() => {
+    if (isPageVisible.value && autoRefreshEnabled.value) {
+      countdown.value--
+      if (countdown.value <= 0) {
+        countdown.value = AUTO_REFRESH_INTERVAL
+      }
+    }
+  }, 1000)
+
+  // 刷新定时器
+  refreshTimer = setInterval(() => {
+    if (isPageVisible.value && autoRefreshEnabled.value) {
+      autoRefreshQuotes()
+    }
+  }, AUTO_REFRESH_INTERVAL * 1000)
+}
+
+// 停止自动刷新
+const stopAutoRefresh = () => {
+  if (refreshTimer) {
+    clearInterval(refreshTimer)
+    refreshTimer = null
+  }
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
+}
+
+// 切换自动刷新
+const toggleAutoRefresh = () => {
+  autoRefreshEnabled.value = !autoRefreshEnabled.value
+  if (autoRefreshEnabled.value) {
+    startAutoRefresh()
+    ElMessage.success('已开启自动刷新')
+  } else {
+    stopAutoRefresh()
+    ElMessage.info('已关闭自动刷新')
+  }
+}
+
+// 监听页面可见性变化
+const handleVisibilityChange = () => {
+  isPageVisible.value = !document.hidden
+  if (isPageVisible.value && autoRefreshEnabled.value) {
+    // 页面重新可见时，立即刷新一次
+    countdown.value = AUTO_REFRESH_INTERVAL
+    autoRefreshQuotes()
+  }
+}
+
+// 格式化倒计时显示
+const formatCountdown = computed(() => {
+  if (!autoRefreshEnabled.value) return '已暂停'
+  return `${countdown.value}秒后刷新`
+})
+
+// 是否显示交易时间提示
+const showTradingTimeHint = computed(() => {
+  return isInTradingHours() && autoRefreshEnabled.value
 })
 
 // 方法
@@ -1190,7 +1333,22 @@ onMounted(() => {
   if (auth.isAuthenticated) {
     loadFavorites()
     loadUserTags()
+
+    // 启动自动刷新
+    if (autoRefreshEnabled.value) {
+      startAutoRefresh()
+    }
+
+    // 监听页面可见性
+    document.addEventListener('visibilitychange', handleVisibilityChange)
   }
+})
+
+onUnmounted(() => {
+  // 清理定时器
+  stopAutoRefresh()
+  // 移除事件监听
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>
 
@@ -1212,7 +1370,19 @@ onMounted(() => {
     .page-description {
       color: var(--el-text-color-regular);
       margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+
+      .trading-tag {
+        animation: pulse 2s infinite;
+      }
     }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
   }
 
   .action-card {
@@ -1222,6 +1392,27 @@ onMounted(() => {
       display: flex;
       gap: 8px;
       justify-content: flex-end;
+      align-items: center;
+
+      .countdown-btn {
+        min-width: 100px;
+        cursor: default;
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+
+        .text-muted {
+          color: var(--el-text-color-placeholder);
+        }
+      }
+
+      .trading-hint {
+        font-size: 12px;
+        color: var(--el-color-success);
+        margin-left: 8px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
     }
   }
 
