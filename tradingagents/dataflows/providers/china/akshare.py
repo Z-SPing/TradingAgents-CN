@@ -554,9 +554,11 @@ class AKShareProvider(BaseStockDataProvider):
     
     async def get_batch_stock_quotes(self, codes: List[str]) -> Dict[str, Dict[str, Any]]:
         """
-        批量获取股票实时行情（优化版：一次获取全市场快照）
+        批量获取股票实时行情（优化版）
 
-        优先使用新浪财经接口（更稳定），失败时回退到东方财富接口
+        优化策略：
+        - 少量股票（≤ 50只）：使用新浪实时行情 HTTP API 直接查询指定股票
+        - 大量股票（> 50只）：使用全市场快照接口
 
         Args:
             codes: 股票代码列表
@@ -567,6 +569,110 @@ class AKShareProvider(BaseStockDataProvider):
         if not self.connected:
             return {}
 
+        # 🔥 优化：少量股票使用专用接口，避免全市场快照
+        SMALL_BATCH_THRESHOLD = 50
+
+        if len(codes) <= SMALL_BATCH_THRESHOLD:
+            logger.debug(f"📊 少量股票（{len(codes)}只），使用新浪实时行情直接查询")
+            return await self._get_small_batch_quotes(codes)
+
+        # 大量股票使用全市场快照
+        logger.debug(f"📊 大量股票（{len(codes)}只），使用全市场快照")
+        return await self._get_full_market_quotes(codes)
+
+    async def _get_small_batch_quotes(self, codes: List[str]) -> Dict[str, Dict[str, Any]]:
+        """
+        获取少量股票的实时行情（使用新浪 HTTP API）
+
+        新浪行情接口支持批量查询，格式：
+        http://hq.sinajs.cn/list=s_sh000001,s_sz399001,...
+        响应格式：var hq_str_s_sh000001="上证指数,3400.12,..."
+        """
+        import aiohttp
+
+        quotes_map = {}
+
+        try:
+            # 构建新浪行情请求 URL
+            # 股票代码需要加上市场前缀：sh（上海）、sz（深圳）、bj（北京）
+            symbols_with_prefix = []
+            for code in codes:
+                code_str = str(code).zfill(6)  # 确保6位数
+                if code_str.startswith('6'):
+                    symbols_with_prefix.append(f"sh{code_str}")
+                elif code_str.startswith(('0', '3')):
+                    symbols_with_prefix.append(f"sz{code_str}")
+                elif code_str.startswith(('4', '8')):
+                    symbols_with_prefix.append(f"bj{code_str}")
+                else:
+                    symbols_with_prefix.append(f"sz{code_str}")  # 默认深圳
+
+            # 新浪行情接口
+            url = f"http://hq.sinajs.cn/list={','.join(symbols_with_prefix)}"
+
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+                    if response.status == 200:
+                        text = await response.text(encoding='gbk')
+
+                        # 解析响应
+                        import re
+                        pattern = r'var hq_str_(\w+)="(.*)";'
+                        matches = re.findall(pattern, text)
+
+                        for symbol_with_prefix, data_str in matches:
+                            if not data_str:  # 空数据
+                                continue
+
+                            # 提取原始代码（去掉前缀）
+                            original_code = symbol_with_prefix[2:] if len(symbol_with_prefix) > 6 else symbol_with_prefix
+                            if symbol_with_prefix.startswith(('sh', 'sz', 'bj')):
+                                original_code = symbol_with_prefix[2:]
+
+                            # 解析数据字段
+                            fields = data_str.split(',')
+                            if len(fields) >= 32:
+                                try:
+                                    quotes_map[original_code] = {
+                                        "code": original_code,
+                                        "symbol": original_code,
+                                        "name": fields[0],
+                                        "price": float(fields[3]) if fields[3] else 0,
+                                        "open_price": float(fields[1]) if fields[1] else 0,
+                                        "pre_close": float(fields[2]) if fields[2] else 0,
+                                        "high_price": float(fields[4]) if fields[4] else 0,
+                                        "low_price": float(fields[5]) if fields[5] else 0,
+                                        "volume": int(float(fields[8])) if fields[8] else 0,
+                                        "amount": float(fields[9]) if fields[9] else 0,
+                                        "change": float(fields[3]) - float(fields[2]) if fields[2] and fields[3] else 0,
+                                        "change_percent": ((float(fields[3]) - float(fields[2])) / float(fields[2]) * 100) if fields[2] and fields[3] and float(fields[2]) != 0 else 0,
+                                        "full_symbol": self._get_full_symbol(original_code),
+                                        "market_info": self._get_market_info(original_code),
+                                        "data_source": "akshare_sina",
+                                        "last_sync": datetime.now(timezone.utc),
+                                        "sync_status": "success"
+                                    }
+                                except (ValueError, IndexError) as e:
+                                    logger.debug(f"解析股票 {original_code} 数据失败: {e}")
+
+                        logger.debug(f"✅ 新浪实时行情获取完成: {len(quotes_map)}/{len(codes)} 只")
+                        return quotes_map
+                    else:
+                        logger.warning(f"⚠️ 新浪行情接口返回错误: {response.status}")
+
+        except asyncio.TimeoutError:
+            logger.warning("⚠️ 新浪行情接口超时")
+        except Exception as e:
+            logger.warning(f"⚠️ 新浪行情接口失败: {e}")
+
+        # 如果新浪接口失败，回退到全市场快照
+        logger.info("💡 新浪接口失败，回退到全市场快照...")
+        return await self._get_full_market_quotes(codes)
+
+    async def _get_full_market_quotes(self, codes: List[str]) -> Dict[str, Dict[str, Any]]:
+        """
+        获取全市场行情快照（适用于大量股票）
+        """
         # 重试逻辑
         max_retries = 2
         retry_delay = 1  # 秒

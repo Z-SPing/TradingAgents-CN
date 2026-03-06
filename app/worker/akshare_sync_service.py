@@ -320,49 +320,54 @@ class AKShareSyncService:
                     # 3. 使用获取到的全市场数据，分批保存到数据库
                     logger.info(f"✅ 获取到 {len(quotes_map)} 只股票的行情数据，开始保存...")
 
+                    # 🔥 优化：使用 bulk_write 批量写入，而不是逐个 update_one
+                    from pymongo import UpdateOne
+
                     for i in range(0, len(symbols), self.batch_size):
                         batch = symbols[i:i + self.batch_size]
+                        bulk_operations = []
 
-                        # 从全市场数据中提取当前批次的数据并保存
+                        # 从全市场数据中提取当前批次的数据
                         for symbol in batch:
-                            try:
-                                quotes = quotes_map.get(symbol)
-                                if quotes:
-                                    # 转换为字典格式
-                                    if hasattr(quotes, 'model_dump'):
-                                        quotes_data = quotes.model_dump()
-                                    elif hasattr(quotes, 'dict'):
-                                        quotes_data = quotes.dict()
-                                    else:
-                                        quotes_data = quotes
+                            quotes = quotes_map.get(symbol)
+                            if quotes:
+                                # 转换为字典格式
+                                if hasattr(quotes, 'model_dump'):
+                                    quotes_data = quotes.model_dump()
+                                elif hasattr(quotes, 'dict'):
+                                    quotes_data = quotes.dict()
+                                else:
+                                    quotes_data = quotes
 
-                                    # 确保 symbol 和 code 字段存在
-                                    if "symbol" not in quotes_data:
-                                        quotes_data["symbol"] = symbol
-                                    if "code" not in quotes_data:
-                                        quotes_data["code"] = symbol
+                                # 确保 symbol 和 code 字段存在
+                                if "symbol" not in quotes_data:
+                                    quotes_data["symbol"] = symbol
+                                if "code" not in quotes_data:
+                                    quotes_data["code"] = symbol
 
-                                    # 更新到数据库
-                                    await self.db.market_quotes.update_one(
+                                # 添加到批量操作
+                                bulk_operations.append(
+                                    UpdateOne(
                                         {"code": symbol},
                                         {"$set": quotes_data},
                                         upsert=True
                                     )
-                                    stats["success_count"] += 1
-                                else:
-                                    stats["error_count"] += 1
-                                    stats["errors"].append({
-                                        "code": symbol,
-                                        "error": "未找到行情数据",
-                                        "context": "sync_realtime_quotes"
-                                    })
-                            except Exception as e:
+                                )
+                                stats["success_count"] += 1
+                            else:
                                 stats["error_count"] += 1
                                 stats["errors"].append({
                                     "code": symbol,
-                                    "error": str(e),
+                                    "error": "未找到行情数据",
                                     "context": "sync_realtime_quotes"
                                 })
+
+                        # 执行批量写入
+                        if bulk_operations:
+                            try:
+                                await self.db.market_quotes.bulk_write(bulk_operations, ordered=False)
+                            except Exception as e:
+                                logger.warning(f"⚠️ 批量写入部分失败: {e}")
 
                         # 进度日志
                         progress = min(i + self.batch_size, len(symbols))
