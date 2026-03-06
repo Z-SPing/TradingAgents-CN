@@ -407,7 +407,7 @@ const defaultFormData = {
     speed: 3,
     cost: 3,
     quality: 3
-  }
+  } as { speed: number; cost: number; quality: number }
 }
 
 const formData = ref({ ...defaultFormData })
@@ -577,7 +577,11 @@ watch(
         suitable_roles: config.suitable_roles || defaultFormData.suitable_roles,
         features: config.features || defaultFormData.features,
         recommended_depths: config.recommended_depths || defaultFormData.recommended_depths,
-        performance_metrics: config.performance_metrics || defaultFormData.performance_metrics
+        performance_metrics: {
+          speed: config.performance_metrics?.speed ?? defaultFormData.performance_metrics.speed,
+          cost: config.performance_metrics?.cost ?? defaultFormData.performance_metrics.cost,
+          quality: config.performance_metrics?.quality ?? defaultFormData.performance_metrics.quality
+        }
       }
       modelOptions.value = getModelOptions(config.provider)
 
@@ -623,7 +627,11 @@ watch(
           suitable_roles: props.config.suitable_roles || defaultFormData.suitable_roles,
           features: props.config.features || defaultFormData.features,
           recommended_depths: props.config.recommended_depths || defaultFormData.recommended_depths,
-          performance_metrics: props.config.performance_metrics || defaultFormData.performance_metrics
+          performance_metrics: {
+            speed: props.config.performance_metrics?.speed ?? defaultFormData.performance_metrics.speed,
+            cost: props.config.performance_metrics?.cost ?? defaultFormData.performance_metrics.cost,
+            quality: props.config.performance_metrics?.quality ?? defaultFormData.performance_metrics.quality
+          }
         }
         modelOptions.value = getModelOptions(props.config.provider)
 

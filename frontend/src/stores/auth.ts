@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { useStorage } from '@vueuse/core'
 import { authApi } from '@/api/auth'
-import type { User, LoginForm, RegisterForm } from '@/types/auth'
+import type { User, LoginForm, RegisterForm, UserPreferences } from '@/types/auth'
 
 export interface AuthState {
   // 认证状态
@@ -345,9 +345,9 @@ export const useAuthStore = defineStore('auth', {
     },
     
     // 更新用户信息
-    async updateUserInfo(userInfo: Partial<User>) {
+    async updateUserInfo(userInfo: Partial<Omit<User, 'preferences'>> & { preferences?: Partial<UserPreferences> }) {
       try {
-        const response = await authApi.updateUserInfo(userInfo)
+        const response = await authApi.updateUserInfo(userInfo as Partial<User>)
 
         if (response.success) {
           this.user = { ...this.user!, ...response.data }

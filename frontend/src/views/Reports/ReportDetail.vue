@@ -379,6 +379,12 @@ const downloadReport = async (format: string = 'markdown') => {
       duration: 0
     })
 
+    if (!report.value) {
+      loadingMsg.close()
+      ElMessage.error('报告数据未加载')
+      return
+    }
+
     const response = await fetch(`/api/reports/${report.value.id}/download?format=${format}`, {
       headers: {
         'Authorization': `Bearer ${authStore.token}`
@@ -515,6 +521,11 @@ const getCashByCurrency = (account: any, stockSymbol: string): number => {
 
 // 应用到模拟交易
 const applyToTrading = async () => {
+  if (!report.value) {
+    ElMessage.error('报告数据未加载')
+    return
+  }
+
   const recommendation = parseRecommendation()
   if (!recommendation) {
     ElMessage.warning('无法解析投资建议，请检查报告内容')
@@ -533,12 +544,12 @@ const applyToTrading = async () => {
     const positions = accountRes.data.positions
 
     // 查找当前持仓
-    const currentPosition = positions.find(p => p.code === report.value.stock_symbol)
+    const currentPosition = positions.find(p => p.code === report.value!.stock_symbol)
 
     // 获取当前实时价格
     let currentPrice = 10 // 默认价格
     try {
-      const quoteRes = await stocksApi.getQuote(report.value.stock_symbol)
+      const quoteRes = await stocksApi.getQuote(report.value!.stock_symbol)
       if (quoteRes.success && quoteRes.data && quoteRes.data.price) {
         currentPrice = quoteRes.data.price
       }
@@ -547,7 +558,7 @@ const applyToTrading = async () => {
     }
 
     // 获取对应货币的可用资金
-    const availableCash = getCashByCurrency(account, report.value.stock_symbol)
+    const availableCash = getCashByCurrency(account, report.value!.stock_symbol)
 
     // 计算建议交易数量
     let suggestedQuantity = 0
@@ -606,7 +617,7 @@ const applyToTrading = async () => {
           ]),
           h('p', [
             h('strong', '股票代码：'),
-            h('span', report.value.stock_symbol)
+            h('span', report.value!.stock_symbol)
           ]),
           h('p', [
             h('strong', '操作类型：'),
@@ -628,7 +639,7 @@ const applyToTrading = async () => {
             ]),
             h(ElInputNumber, {
               modelValue: tradeForm.price,
-              'onUpdate:modelValue': (val: number) => { tradeForm.price = val },
+              'onUpdate:modelValue': (val: number | undefined) => { if (val !== undefined) tradeForm.price = val },
               min: 0.01,
               max: 9999,
               precision: 2,
@@ -644,7 +655,7 @@ const applyToTrading = async () => {
             ]),
             h(ElInputNumber, {
               modelValue: tradeForm.quantity,
-              'onUpdate:modelValue': (val: number) => { tradeForm.quantity = val },
+              'onUpdate:modelValue': (val: number | undefined) => { if (val !== undefined) tradeForm.quantity = val },
               min: 100,
               max: maxQuantity,
               step: 100,
@@ -701,7 +712,8 @@ const applyToTrading = async () => {
           // 检查资金是否充足
           if (recommendation.action === 'buy') {
             const totalAmount = tradeForm.price * tradeForm.quantity
-            if (totalAmount > account.cash) {
+            const availableCash = typeof account.cash === 'number' ? account.cash : (account.cash?.CNY || 0)
+            if (totalAmount > availableCash) {
               ElMessage.error('可用资金不足')
               return
             }
@@ -713,10 +725,10 @@ const applyToTrading = async () => {
 
     // 执行交易
     const orderRes = await paperApi.placeOrder({
-      code: report.value.stock_symbol,
+      code: report.value!.stock_symbol,
       side: recommendation.action,
       quantity: tradeForm.quantity,
-      analysis_id: report.value.analysis_id || report.value.id
+      analysis_id: report.value!.analysis_id || report.value!.id
     })
 
     if (orderRes.success) {

@@ -278,6 +278,26 @@ const currentPage = ref(1)
 const pageSize = ref(20)
 const totalRecords = ref(0)
 
+// 类型定义
+interface TokenRecord {
+  timestamp: string
+  provider: string
+  model: string
+  stock_symbol: string
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+  cost: number
+  duration: number
+}
+
+interface ModelRankingItem {
+  name: string
+  requests: number
+  tokens: number
+  cost: number
+}
+
 // 图表引用
 const tokenTrendChart = ref()
 const costDistributionChart = ref()
@@ -295,9 +315,9 @@ const overview = reactive({
   avgCostChange: 0
 })
 
-const records = ref([])
-const filteredRecords = ref([])
-const modelRanking = ref([])
+const records = ref<TokenRecord[]>([])
+const filteredRecords = ref<TokenRecord[]>([])
+const modelRanking = ref<ModelRankingItem[]>([])
 
 // 方法
 const formatNumber = (num: number): string => {
@@ -326,7 +346,7 @@ const formatDateTime = (timestamp: string): string => {
 }
 
 const getProviderName = (provider: string): string => {
-  const names = {
+  const names: Record<string, string> = {
     'dashscope': '阿里百炼',
     'openai': 'OpenAI',
     'google': 'Google',

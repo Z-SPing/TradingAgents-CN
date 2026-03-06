@@ -145,6 +145,7 @@ export interface ConfigTestResponse {
   success: boolean
   message: string
   details?: Record<string, any>
+  response_time?: number  // 响应时间（秒）
 }
 
 

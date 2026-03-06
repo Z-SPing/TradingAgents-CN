@@ -211,6 +211,16 @@ import {
 } from '@element-plus/icons-vue'
 import * as cacheApi from '@/api/cache'
 
+// 缓存详情项接口
+interface CacheDetailItem {
+  type: string
+  symbol: string
+  size: number
+  created_at: string
+  last_accessed: string
+  hit_count: number
+}
+
 // 响应式数据
 const statsLoading = ref(false)
 const cleanupLoading = ref(false)
@@ -233,7 +243,7 @@ const cacheStats = ref({
 })
 
 // 缓存详情数据
-const cacheDetails = ref([])
+const cacheDetails = ref<CacheDetailItem[]>([])
 
 // 清理天数标记
 const cleanupMarks = {
@@ -268,8 +278,8 @@ const getProgressColor = (percentage: number): string => {
   return '#f56c6c'
 }
 
-const getCacheTypeTag = (type: string): string => {
-  const typeMap = {
+const getCacheTypeTag = (type: string): 'warning' | 'primary' | 'success' | 'info' | 'danger' | undefined => {
+  const typeMap: Record<string, 'warning' | 'primary' | 'success' | 'info' | 'danger'> = {
     'stock': 'primary',
     'news': 'success',
     'analysis': 'warning'

@@ -363,7 +363,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh, Collection, TrendCharts, Download, Star, Setting, Connection, Warning } from '@element-plus/icons-vue'
 import type { StockInfo } from '@/types/analysis'
-import { screeningApi, type FieldConfigResponse, type FieldInfo } from '@/api/screening'
+import { screeningApi, type FieldConfigResponse, type FieldInfo, type ScreeningRunReq } from '@/api/screening'
 import { favoritesApi } from '@/api/favorites'
 import { getCurrentDataSource } from '@/api/sync'
 import { normalizeMarketForAnalysis, exchangeCodeToMarket, getMarketByStockCode } from '@/utils/market'
@@ -485,7 +485,7 @@ const performScreening = async () => {
 
     // 明确指定：不加任何技术指标相关条件
 
-    const payload = {
+    const payload: ScreeningRunReq = {
       market: 'CN',
       date: undefined,
       adj: 'qfq',
@@ -560,6 +560,7 @@ const generateMockResults = (): StockInfo[] => {
 
   return mockStocks.map(stock => ({
     ...stock,
+    symbol: stock.code,
     market: filters.market
   }))
 }
@@ -640,7 +641,12 @@ const isFavorited = (code: string) => favoriteSet.value.has(code)
 
 const toggleFavorite = async (stock: StockInfo) => {
   try {
-    const code = stock.code
+    const code = stock.code || stock.symbol
+    if (!code) {
+      ElMessage.error('股票代码不存在')
+      return
+    }
+
     if (favoriteSet.value.has(code)) {
       // 取消自选
       const res = await favoritesApi.remove(code)
@@ -670,8 +676,9 @@ const toggleFavorite = async (stock: StockInfo) => {
       favoriteSet.value.add(code)
       ElMessage.success(`已加入自选：${stock.name || code}`)
     }
-  } catch (error: any) {
-    ElMessage.error(error?.message || '自选操作失败')
+  } catch (error: unknown) {
+    const err = error as { message?: string }
+    ElMessage.error(err?.message || '自选操作失败')
   }
 }
 

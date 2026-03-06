@@ -1388,8 +1388,8 @@ const buildDataSourceGroups = () => {
           }
           return null
         })
-        .filter(Boolean)
-        .sort((a, b) => b.priority - a.priority) // 按优先级降序排列
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .sort((a, b) => b!.priority - a!.priority) // 按优先级降序排列
 
       groups.push({
         categoryId: category.id,
@@ -1553,8 +1553,8 @@ const refreshLLMConfigs = () => {
 }
 
 // 获取厂家标签类型
-const getProviderTagType = (provider: string) => {
-  const typeMap: Record<string, string> = {
+const getProviderTagType = (provider: string): 'warning' | 'primary' | 'success' | 'info' | 'danger' | undefined => {
+  const typeMap: Record<string, 'warning' | 'primary' | 'success' | 'info' | 'danger'> = {
     'openai': 'primary',
     'google': 'success',
     'anthropic': 'warning',
@@ -1580,15 +1580,15 @@ const getCapabilityLevelText = (level: number) => {
 }
 
 // 🆕 获取能力等级标签类型
-const getCapabilityLevelType = (level: number) => {
-  const typeMap: Record<number, string> = {
+const getCapabilityLevelType = (level: number): 'warning' | 'primary' | 'success' | 'info' | 'danger' | undefined => {
+  const typeMap: Record<number, 'warning' | 'primary' | 'success' | 'info' | 'danger'> = {
     1: 'info',
-    2: '',
+    2: 'primary',  // Use primary instead of empty string
     3: 'success',
     4: 'warning',
     5: 'danger'
   }
-  return typeMap[level] || ''
+  return typeMap[level] || undefined
 }
 
 // 🆕 获取角色文本
@@ -1616,7 +1616,7 @@ const addModelToProvider = (providerRow: any) => {
   currentLLMConfig.value = {
     provider: providerRow.provider,
     model_name: '',
-    display_name: '',
+    model_display_name: '',  // 使用 model_display_name 而非 display_name
     description: '',
     enabled: true,
     max_tokens: 4000,

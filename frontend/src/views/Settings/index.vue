@@ -587,8 +587,10 @@ const handleMenuSelect = (index: string) => {
   activeTab.value = index
 }
 
-const handleThemeChange = (theme: string) => {
-  appStore.setTheme(theme as any)
+const handleThemeChange = (theme: string | number | boolean | undefined) => {
+  if (typeof theme === 'string') {
+    appStore.setTheme(theme as 'light' | 'dark' | 'auto')
+  }
 }
 
 const saveGeneralSettings = async () => {
