@@ -635,7 +635,7 @@ const currentJob = ref<Job | null>(null)
 // 执行历史
 const historyDialogVisible = ref(false)
 const historyLoading = ref(false)
-const historyList = ref<JobHistory[]>([])
+const historyList = ref<JobExecution[]>([])
 const historyTotal = ref(0)
 const historyPage = ref(1)
 const historyPageSize = ref(20)
@@ -863,8 +863,9 @@ const handleHistoryPageChange = (page: number) => {
   loadHistory()
 }
 
-const handleHistoryTabChange = (tabName: string) => {
-  if (tabName === 'execution') {
+const handleHistoryTabChange = (tabName: string | number) => {
+  const name = String(tabName)
+  if (name === 'execution') {
     executionPage.value = 1
     loadExecutions()
   } else {

@@ -190,9 +190,9 @@
                   size="small"
                   effect="plain"
                   class="report-tag"
-                  @click="openReport(key)"
+                  @click="openReport(String(key))"
                 >
-                  {{ formatReportName(key) }}
+                  {{ formatReportName(String(key)) }}
                 </el-tag>
               </div>
             </div>
@@ -293,8 +293,8 @@
         <el-tab-pane
           v-for="(content, key) in lastAnalysis?.reports"
           :key="key"
-          :label="formatReportName(key)"
-          :name="key"
+          :label="formatReportName(String(key))"
+          :name="String(key)"
         >
           <div class="report-content">
             <el-scrollbar height="500px">
@@ -544,8 +544,9 @@ async function handleSync() {
       if (data.realtime_sync) {
         if (data.realtime_sync.success) {
           // 🔥 如果切换了数据源，显示提示信息
-          if (data.realtime_sync.data_source_used && data.realtime_sync.data_source_used !== syncForm.dataSource) {
-            message += `✅ 实时行情同步成功（已自动切换到 ${data.realtime_sync.data_source_used.toUpperCase()} 数据源）\n`
+          const realtimeData = data.realtime_sync as any
+          if (realtimeData.data_source_used && realtimeData.data_source_used !== syncForm.dataSource) {
+            message += `✅ 实时行情同步成功（已自动切换到 ${realtimeData.data_source_used.toUpperCase()} 数据源）\n`
           } else {
             message += `✅ 实时行情同步成功\n`
           }
@@ -1116,7 +1117,8 @@ function formatReportName(key: string): string {
 function renderMarkdown(content: string): string {
   if (!content) return '<p>暂无内容</p>'
   try {
-    return marked(content)
+    const result = marked(content)
+    return typeof result === 'string' ? result : content
   } catch (e) {
     console.error('Markdown渲染失败:', e)
     return `<pre>${content}</pre>`

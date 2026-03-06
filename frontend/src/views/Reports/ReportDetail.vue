@@ -298,9 +298,23 @@ const authStore = useAuthStore()
 // 配置 marked 以获得更完整的 Markdown 支持
 marked.setOptions({ breaks: true, gfm: true })
 
+// 报告数据类型定义
+interface ReportData {
+  id: string
+  stock_symbol: string
+  stock_name: string
+  status: string
+  created_at: string
+  recommendation?: string
+  analysts?: string[]
+  model_info?: string
+  reports?: Record<string, any>
+  [key: string]: any
+}
+
 // 响应式数据
 const loading = ref(true)
-const report = ref(null)
+const report = ref<ReportData | null>(null)
 const activeModule = ref('')
 const llmConfigs = ref<LLMConfig[]>([]) // 存储所有模型配置
 

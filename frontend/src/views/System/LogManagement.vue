@@ -353,15 +353,15 @@ const exportLogs = async () => {
   }
 }
 
-const getLogTypeColor = (type: string) => {
-  const colors: Record<string, string> = {
+const getLogTypeColor = (type: string): 'warning' | 'primary' | 'success' | 'info' | 'danger' | undefined => {
+  const colors: Record<string, 'warning' | 'primary' | 'success' | 'info' | 'danger'> = {
     error: 'danger',
     webapi: 'primary',
     worker: 'success',
     access: 'info',
-    other: ''
+    other: 'warning'
   }
-  return colors[type] || ''
+  return colors[type] || undefined
 }
 
 const formatDate = (dateStr: string) => {
