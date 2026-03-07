@@ -610,8 +610,14 @@ class AKShareProvider(BaseStockDataProvider):
             # 新浪行情接口
             url = f"http://hq.sinajs.cn/list={','.join(symbols_with_prefix)}"
 
+            # 新浪接口需要 Referer 头，否则返回 Forbidden
+            headers = {
+                "Referer": "http://finance.sina.com.cn",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+            }
+
             async with aiohttp.ClientSession() as session:
-                async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as response:
+                async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as response:
                     if response.status == 200:
                         text = await response.text(encoding='gbk')
 
